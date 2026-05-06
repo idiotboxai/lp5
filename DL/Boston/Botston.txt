@@ -4,7 +4,6 @@ Theory:
 A Deep Neural Network (DNN) is a supervised machine learning model inspired by the human brain. It consists of multiple layers of neurons — input, hidden, and output — where each neuron applies a weighted sum followed by an activation function. For regression tasks like house price prediction, the network learns to map input features to a continuous output value by minimizing a loss function (MSE) through backpropagation and gradient descent.
 The Boston Housing dataset contains 13 features such as crime rate, number of rooms, tax rate etc. and the target is the median house price. The DNN learns non-linear relationships between these features and the price which a simple linear regression cannot capture.
 
-
 Algorithm:
 1. Import required libraries (TensorFlow, NumPy, Pandas, Sklearn)
 
@@ -22,7 +21,7 @@ Algorithm:
    - Split training set further: 90% train, 10% validation
 
 5. Build DNN Model
-   - Input Layer  : 12 features
+   - Input Layer  : 13 features
    - Hidden Layer 1: 10 neurons, ReLU activation
    - Hidden Layer 2: 100 neurons, ReLU activation
    - Output Layer  : 1 neuron (predicted price)
@@ -47,9 +46,6 @@ Algorithm:
 
 10. Plot Loss Curves
     - Visualize training vs validation loss over epochs
-
-
-
 
 Flowchart:
 
@@ -93,3 +89,83 @@ Predict House Prices
   |
   v
 END
+
+Detailed Code Explanation:
+- Block 1 (Dependencies & Data Loading): Imports standard data science libraries (TensorFlow, NumPy, Pandas, Sklearn). Loads the Boston Housing dataset which includes 506 samples with 13 features and 1 target variable. Splits the dataset into 80% training and 20% testing sets.
+- Block 2 (Exploratory Data Analysis): Inspects the dataset properties such as shape, datatypes, and checks for any null values to ensure data integrity before preprocessing.
+- Block 3 (Preprocessing): Initializes a MinMaxScaler from Sklearn to normalize all feature values into a standardized [0,1] range. Normalization is essential for neural networks to ensure gradients don't explode. The data is cast to float32 and the training set is further divided to create a 10% validation set.
+- Block 4 (Model Architecture): Constructs a Sequential Deep Neural Network. The first layer acts as the input layer accepting 13 features. Two hidden Dense layers with 10 and 100 neurons respectively utilize the ReLU activation function to model non-linear relationships. The output layer is a single neuron with no activation function, returning a continuous predicted price.
+- Block 5 (Compilation & Training): Compiles the model using Mean Squared Error (MSE) as the loss function and RMSprop as the optimizer. The model is then trained over 50 epochs with a batch size of 32, monitoring both training and validation loss simultaneously.
+- Block 6 (Evaluation & Prediction): Evaluates the model's accuracy against the unseen test set by calculating the final MSE. Finally, it uses the trained model to predict housing prices on the test data and visualizes the learning curve by plotting training versus validation loss.
+
+Source Code:
+```python
+import tensorflow as tf # Import TensorFlow for building the DNN
+import numpy as np # Import NumPy for numerical operations
+import pandas as pd # Import Pandas for data manipulation
+import matplotlib.pyplot as plt # Import Matplotlib for plotting
+from sklearn.model_selection import train_test_split # Used to split validation data
+from sklearn.preprocessing import StandardScaler, MinMaxScaler # Used for feature scaling
+from sklearn.compose import make_column_transformer # Used to apply scaling to specific columns
+import warnings
+warnings.filterwarnings('ignore') # Suppress unnecessary warnings to keep output clean
+
+# Set random seed for reproducibility across multiple runs
+np.random.seed(42)
+tf.random.set_seed(42)
+
+# Load the dataset and split 20% off strictly for testing
+(X_train , y_train), (X_test , y_test) = tf.keras.datasets.boston_housing.load_data(
+ path = 'boston_housing_npz',
+ test_split = 0.2,
+ seed = 42
+)
+
+# Create column transformer to apply MinMaxScaler to the 13 feature columns
+# Normalizes values to fall between 0.0 and 1.0 to prevent exploding gradients
+ct = make_column_transformer(
+    (MinMaxScaler(), [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+)
+
+# Normalization and data type change
+X_train = ct.fit_transform(X_train).astype('float32') # Fit scaling on train data
+X_test = ct.transform(X_test).astype('float32') # Apply same scaling to test data
+y_train = y_train.astype('float32') # Cast labels to float32
+y_test = y_test.astype('float32') # Cast labels to float32
+
+# Reserve 10% of the training data to validate against during the training process
+X_train, X_val, y_train, y_val = train_test_split(X_train, y_train, test_size=0.1, random_state=42)
+
+# Building the deep neural network model architecture
+model = tf.keras.Sequential([
+    tf.keras.Input(shape=(X_train.shape[1],)), # Input layer accepts 13 features
+    tf.keras.layers.Dense(units=10, activation='relu', name='Dense_1'), # 1st hidden layer (10 neurons, ReLU)
+    tf.keras.layers.Dense(units=100, activation='relu', name='Dense_2'), # 2nd hidden layer (100 neurons, ReLU)
+    tf.keras.layers.Dense(units=1, name='Prediction') # Output layer (1 neuron, no activation for regression)
+])
+
+# Compiling the model with loss and optimizer
+model.compile(
+    loss='mse', # Mean Squared Error is the standard loss for regression
+    optimizer=tf.keras.optimizers.RMSprop(learning_rate=0.01), # RMSprop dynamically adjusts learning rate
+    metrics=['mse'] # Track the error metric during training
+)
+
+# Training the model
+history = model.fit(
+    X_train, # Training features
+    y_train, # Training labels
+    batch_size=32, # Process 32 samples before updating weights
+    epochs=50, # Iterate over the full dataset 50 times
+    validation_data=(X_val, y_val) # Check performance against validation set each epoch
+)
+
+# Evaluate the model on the unseen test data to measure final real-world performance
+print("Evaluation on Test data \n")
+loss, mse = model.evaluate(X_test, y_test, batch_size=32)
+print(f"\nModel loss on test set: {loss}")
+print(f"Model mean squared error on test set: {(mse):.2f}")
+
+# Make continuous price predictions on the test set
+y_pred = model.predict(X_test)
+```

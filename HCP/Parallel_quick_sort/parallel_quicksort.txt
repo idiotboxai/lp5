@@ -68,3 +68,107 @@ Detailed Code Explanation:
 - Block 6 (Baseline Test): Captures the start time, runs the entirely sequential standard QuickSort, captures the end time, and prints the duration.
 - Block 7 (Parallel Test): Uses `#pragma omp parallel` to spin up a team of threads. The `#pragma omp single` directive is crucial here; it ensures that only one master thread calls the initial `quickSortParallel` function, which then subsequently generates tasks for the rest of the idle threads in the team to pick up. Time is recorded and printed.
 - Block 8 (Sanity Check): Briefly iterates over the newly parallel-sorted array to mathematically confirm no elements are out of order, printing a success message before exiting.
+
+Source Code:
+```cpp
+// P4_Parallel_QuickSort.cpp
+// Block 1
+#include <iostream>
+#include <vector>
+#include <omp.h> // For OpenMP tasking and wtime
+#include <cstdlib> // For random number generator
+using namespace std;
+
+// Block 2: Standard Lomuto Partitioning
+int partition(vector<int>& arr, int low, int high) {
+    int pivot = arr[high]; // Select the last element as the pivot point
+    int i = low - 1; // Index of the smaller element
+    for (int j = low; j < high; j++) {
+        if (arr[j] <= pivot) { // If current element is smaller than or equal to pivot
+            i++;
+            swap(arr[i], arr[j]); // Swap it to the left side
+        }
+    }
+    swap(arr[i + 1], arr[high]); // Place the pivot in its correct sorted position
+    return i + 1; // Return the index of the pivot
+}
+
+// Block 3: Standard Sequential QuickSort logic
+void quickSortSequential(vector<int>& arr, int low, int high) {
+    if (low < high) { // Base condition for recursion
+        int pi = partition(arr, low, high); // Get the partition index
+        quickSortSequential(arr, low, pi - 1); // Recursively sort the left sub-array
+        quickSortSequential(arr, pi + 1, high); // Recursively sort the right sub-array
+    }
+}
+
+// Block 4: Parallel QuickSort logic using OpenMP tasks
+void quickSortParallel(vector<int>& arr, int low, int high) {
+    if (low < high) {
+        int pi = partition(arr, low, high); // Calculate partition index sequentially
+        
+        // Threshold check: Thread creation takes time. For very small sub-arrays,
+        // it is faster to just sort them sequentially.
+        if (high - low < 10000) {
+            quickSortSequential(arr, low, pi - 1);
+            quickSortSequential(arr, pi + 1, high);
+        } else {
+            // For large arrays, dynamically create an OpenMP task for the left half
+            #pragma omp task shared(arr)
+            quickSortParallel(arr, low, pi - 1);
+            
+            // Dynamically create a second OpenMP task for the right half
+            #pragma omp task shared(arr)
+            quickSortParallel(arr, pi + 1, high);
+            
+            // The current thread must wait for both child tasks to finish before returning
+            #pragma omp taskwait
+        }
+    }
+}
+
+// Block 5: Main execution
+int main() {
+    int N = 1000000; // Create a massive array to make the parallel speedup measurable
+    vector<int> arr_seq(N);
+    
+    // Generate random values for the array
+    for (int i = 0; i < N; i++) {
+        arr_seq[i] = rand() % 100000;
+    }
+    vector<int> arr_par = arr_seq; // Create an exact copy so we can sort the same data in parallel
+
+// Block 6: Baseline sequential measurement
+    double start_time, end_time;
+
+    // Start timer, measure Sequential QuickSort, and calculate duration
+    start_time = omp_get_wtime();
+    quickSortSequential(arr_seq, 0, N - 1);
+    end_time = omp_get_wtime();
+    cout << "Sequential QuickSort Time : " << (end_time - start_time) << " seconds\n";
+
+// Block 7: Parallel measurement
+    // Start timer, measure Parallel QuickSort
+    start_time = omp_get_wtime();
+    #pragma omp parallel // Generate a pool of threads
+    {
+        #pragma omp single // Ensure only the master thread initiates the first recursive call
+        quickSortParallel(arr_par, 0, N - 1); // Internal tasks will be picked up by the resting threads
+    }
+    end_time = omp_get_wtime();
+    cout << "Parallel QuickSort Time   : " << (end_time - start_time) << " seconds\n";
+
+// Block 8: Correctness verification
+    // Verify that the array was actually sorted correctly (sanity check)
+    bool isSorted = true;
+    for (int i = 0; i < N - 1; i++) {
+        if (arr_par[i] > arr_par[i + 1]) { // If any element is larger than the next, it failed
+            isSorted = false;
+            break;
+        }
+    }
+    cout << "Array successfully sorted : " << (isSorted ? "Yes" : "No") << "\n";
+
+    return 0; // Terminate program
+}
+```

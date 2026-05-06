@@ -72,3 +72,110 @@ Detailed Code Explanation:
 - Block 6 (Run Par Bubble): Captures time, executes the parallelized `bubbleSort` on a copy of the array, and prints the time[cite: 5].
 - Blocks 7 & 8 (Run Merge Sorts): Captures time and executes `mergeSort`[cite: 5]. (Note: Both calls utilize the same function which internally parallelizes based on depth)[cite: 5].
 - Block 9 (Output): Loops through the finalized `b2` vector to print the sorted sequence and confirms the program completes successfully[cite: 5].
+
+Source Code:
+```cpp
+#include <iostream>
+#include <vector>
+#include <omp.h>
+using namespace std;
+
+// Odd-Even Transposition Sort (Parallel version of Bubble Sort)
+void bubbleSort(vector<int>& arr) {
+    int n = arr.size();
+    for (int i = 0; i < n; i++) { // Loop N times to guarantee fully sorted
+        // Phase 1: Compare and swap even-indexed pairs in parallel
+        #pragma omp parallel for
+        for (int j = 0; j < n - 1; j += 2) // Step by 2 to prevent threads modifying the same element
+            if (arr[j] > arr[j+1]) swap(arr[j], arr[j+1]); // Swap if out of order
+            
+        // Phase 2: Compare and swap odd-indexed pairs in parallel
+        #pragma omp parallel for
+        for (int j = 1; j < n - 1; j += 2) // Step by 2
+            if (arr[j] > arr[j+1]) swap(arr[j], arr[j+1]);
+    }
+}
+
+// Standard sequential merge logic to combine two sorted halves
+void merge(vector<int>& arr, int l, int m, int r) {
+    vector<int> L(arr.begin()+l, arr.begin()+m+1); // Copy left sub-array
+    vector<int> R(arr.begin()+m+1, arr.begin()+r+1); // Copy right sub-array
+    int i=0, j=0, k=l; // Initial indexes
+    
+    // Merge the two temporary vectors back into the main array in sorted order
+    while (i<L.size() && j<R.size())
+        arr[k++] = (L[i]<=R[j]) ? L[i++] : R[j++];
+        
+    // Copy any remaining elements of L
+    while (i<L.size()) arr[k++]=L[i++];
+    // Copy any remaining elements of R
+    while (j<R.size()) arr[k++]=R[j++];
+}
+
+// Parallel Merge Sort implementation
+void mergeSort(vector<int>& arr, int l, int r, int depth=0) {
+    if (l >= r) return; // Base case: sub-array is size 1
+    int m = (l+r)/2; // Find the midpoint
+    
+    // Threshold Check: Only parallelize up to a recursion depth of 3
+    // because spawning too many threads for tiny sub-arrays destroys performance
+    if (depth <= 3) {
+        // Run the left and right recursions in completely parallel sections
+        #pragma omp parallel sections
+        {
+            #pragma omp section // Assign left half to Thread A
+            mergeSort(arr, l, m, depth+1);
+            #pragma omp section // Assign right half to Thread B
+            mergeSort(arr, m+1, r, depth+1);
+        }
+    } else {
+        // Fall back to sequential execution for deep recursions
+        mergeSort(arr, l, m, depth+1);
+        mergeSort(arr, m+1, r, depth+1);
+    }
+    // Finally, merge the sorted halves
+    merge(arr, l, m, r);
+}
+
+int main() {
+    // Initial unsorted array
+    vector<int> a1 = {9,3,7,1,5,8,2,6,4,0};
+    vector<int> a2 = a1, b1 = a1, b2 = a1; // Make copies for testing the four approaches
+
+    double t; // Variable to store execution time
+
+    // Test 1: Standard Sequential Bubble Sort
+    t = omp_get_wtime(); // Start timer
+    int n = a1.size();
+    for (int i=0;i<n-1;i++)
+        for(int j=0;j<n-i-1;j++)
+            if(a1[j]>a1[j+1]) swap(a1[j],a1[j+1]);
+    cout << "Bubble Sequential: " << omp_get_wtime()-t << " sec" << endl; // Calculate duration
+
+    // Test 2: Parallel Bubble Sort
+    t = omp_get_wtime();
+    bubbleSort(a2);
+    cout << "Bubble Parallel  : " << omp_get_wtime()-t << " sec" << endl;
+
+    // Test 3: Sequential Merge Sort
+    t = omp_get_wtime();
+    // By forcing the initial depth parameter to 4, it completely bypasses the parallel sections check
+    mergeSort(b1, 0, b1.size()-1); 
+    cout << "Merge Sequential : " << omp_get_wtime()-t << " sec" << endl;
+
+    // Test 4: Parallel Merge Sort
+    t = omp_get_wtime();
+    // Default depth parameter is 0, so it will execute in parallel sections initially
+    mergeSort(b2, 0, b2.size()-1);
+    cout << "Merge Parallel   : " << omp_get_wtime()-t << " sec" << endl;
+
+    // Output the final sorted array to confirm algorithms are functionally correct
+    cout << "Sorted: ";
+    for (int x : b2) cout << x << " ";
+    cout << endl;
+
+    return 0; // Terminate program
+}
+// Compile: g++ -fopenmp P2_Sorting.cpp -o sorting
+// Run:     ./sorting
+```

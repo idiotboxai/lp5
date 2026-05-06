@@ -91,3 +91,70 @@ Detailed Code Explanation:
 - Blocks 16-20 (Making Predictions): Creates a new `probability_model` by wrapping the trained model with a `Softmax` layer to convert the raw linear outputs into percentages[cite: 3]. It predicts labels for the test set and uses `np.argmax()` to identify the clothing class with the highest confidence value[cite: 3].
 - Blocks 21-24 (Visualizing Predictions): Defines the custom `plot_image` and `plot_value_array` functions[cite: 3]. It then loops through a grid of test images, graphing the images next to a bar chart of their 10 class probabilities, coloring the labels blue if correct and red if incorrect[cite: 3].
 - Blocks 25-29 (Single Image Prediction): Demonstrates predicting a single image[cite: 3]. Because Keras models expect batches, `np.expand_dims()` is used to wrap the single 28x28 image into a list format before calling `predict()`[cite: 3].
+
+Source Code:
+```python
+import tensorflow as tf # Import TensorFlow for deep learning
+import numpy as np # Import NumPy for array manipulation
+import matplotlib.pyplot as plt # Import Matplotlib for visualization
+
+# Load the Fashion MNIST dataset containing 70,000 images
+fashion_mnist = tf.keras.datasets.fashion_mnist
+(train_images, train_labels), (test_images, test_labels) = fashion_mnist.load_data()
+
+# Define the 10 clothing categories corresponding to the numeric labels 0-9
+class_names = ['T-shirt/top', 'Trouser', 'Pullover', 'Dress', 'Coat', 'Sandal', 'Shirt', 'Sneaker', 'Bag', 'Ankle boot']
+
+# Scale pixel values from 0-255 down to 0.0-1.0 so the network can process them efficiently
+train_images = train_images / 255.0
+test_images = test_images / 255.0
+
+# Build the sequential neural network architecture
+model = tf.keras.Sequential([
+    tf.keras.layers.Flatten(input_shape=(28, 28)), # Flattens the 2D 28x28 image into a 1D 784-element array
+    tf.keras.layers.Dense(128, activation='relu'), # Fully connected hidden layer with 128 neurons and ReLU activation
+    tf.keras.layers.Dense(10) # Output layer with 10 nodes (one for each class) returning raw logits
+])
+
+# Compile the model specifying the optimizer, loss function, and metrics to track
+model.compile(optimizer='adam', # Adam automatically adapts the learning rate
+              loss=tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True), # Use from_logits=True since output layer lacks activation
+              metrics=['accuracy']) # Track classification accuracy
+
+# Train the model using the training images and labels over 30 epochs
+model.fit(train_images, train_labels, epochs=30)
+
+# Evaluate the final model accuracy against the unseen test dataset
+test_loss, test_acc = model.evaluate(test_images, test_labels, verbose=2)
+print('\nTest accuracy:', test_acc)
+
+# Attach a Softmax layer to the trained model to convert raw logit scores into probabilities (0 to 1)
+probability_model = tf.keras.Sequential([model, tf.keras.layers.Softmax()])
+predictions = probability_model.predict(test_images) # Predict all test images
+
+# Helper function: Plots the image and labels it blue (correct) or red (incorrect)
+def plot_image(i, predictions_array, true_label, img):
+    true_label, img = true_label[i], img[i]
+    plt.grid(False)
+    plt.xticks([])
+    plt.yticks([])
+    plt.imshow(img, cmap=plt.cm.binary)
+    predicted_label = np.argmax(predictions_array) # Extract the highest probability class
+    if predicted_label == true_label:
+        color = 'blue'
+    else:
+        color = 'red'
+    plt.xlabel("{} {:2.0f}% ({})".format(class_names[predicted_label], 100*np.max(predictions_array), class_names[true_label]), color=color)
+
+# Helper function: Plots a 10-bar chart representing the confidence percentage of each class
+def plot_value_array(i, predictions_array, true_label):
+    true_label = true_label[i]
+    plt.grid(False)
+    plt.xticks(range(10))
+    plt.yticks([])
+    thisplot = plt.bar(range(10), predictions_array, color="#777777")
+    plt.ylim([0, 1])
+    predicted_label = np.argmax(predictions_array)
+    thisplot[predicted_label].set_color('red') # Color prediction red
+    thisplot[true_label].set_color('blue') # Color true label blue (overwrites red if prediction is correct)
+```

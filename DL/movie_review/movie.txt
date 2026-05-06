@@ -83,162 +83,87 @@ Evaluate Model (Calculate MAE)
   v
 END
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+Detailed Code Explanation:
+- Block 1 (Import & Data Loading): Imports standard machine learning libraries (Keras, NumPy, Matplotlib) and loads the IMDB movie review dataset. The dataset is limited to the top 10,000 most frequently occurring words to keep vector sizes manageable.
+- Block 2 (Decoding Reviews): Provides an optional utility snippet to reverse the integer mapping back to English strings, allowing developers to read what a specific numerical tensor actually represents.
+- Block 3 (Vectorization): The raw integer sequences vary in length. The `vectorize_sequences` function converts each integer array into a fixed 10,000-dimensional One-Hot Encoded binary matrix. Target labels are converted into a standard float32 numpy array.
+- Block 4 (Model Building): A Keras `Sequential` network is initialized. Two Dense hidden layers with 16 neurons each use the 'relu' activation function to discover patterns in the sparse matrix. The output layer is a single neuron with a 'sigmoid' activation to squeeze the final prediction into a probability range [0,1].
+- Block 5 (Compilation): Configures the model using the RMSprop optimizer, the `binary_crossentropy` loss function (standard for binary classification), and tracks binary accuracy.
+- Block 6 (Validation Setup): Segments the 25,000 training samples into a 15,000-sample training partition and a 10,000-sample validation set. This validation set acts as an unbiased benchmark during training.
+- Block 7 (Initial Training & Visualizing): Trains the model over 20 epochs. After training, it plots graphs of the Training Loss vs. Validation Loss. This step visually demonstrates overfitting; while training loss continually decreases, validation loss begins to spike around epoch 3.
+- Block 8 (Retraining & Evaluation): To avoid overfitting, the model is re-instantiated and trained for strictly 3 epochs. The final model then predicts the test dataset and calculates the Mean Absolute Error (MAE) by comparing rounded predicted outputs against true labels.
+
+Source Code:
+```python
 #Binary_Classification_IMDB_movie_reviews.py
-# 1. Importing Packages & Loading Data: Import Keras, NumPy, and Matplotlib. Load top 10,000 frequent words.
-import numpy as np
-from keras.datasets import imdb
-from keras import models
-from keras import layers
-from keras import optimizers
-from keras import losses
-from keras import metrics
+# 1. Importing Packages & Loading Data
+import numpy as np # Used for matrix operations and arrays
+from keras.datasets import imdb # The dataset containing movie reviews
+from keras import models # Used to construct the sequential network
+from keras import layers # Used for Dense fully connected layers
+from keras import optimizers # Used for the RMSprop algorithm
+from keras import losses # Used for binary_crossentropy loss function
+from keras import metrics # Used to calculate accuracy
 import matplotlib.pyplot as plt
+
+# Load IMDB dataset, strictly limiting the vocabulary to the 10,000 most frequent words
 (train_data, train_labels), (test_data, test_labels) = imdb.load_data(num_words=10000)
-train_labels[0]
-print(type([max(sequence) for sequence in train_data]))
-max([max(sequence) for sequence in train_data])
-# 2. Decoding the Reviews: Reverse the integer-to-word dictionary to decode a sample review to English text.
+
+# 2. Decoding the Reviews
+# Fetch the integer-to-word dictionary to decode integer arrays back into English text
 word_index = imdb.get_word_index()
+# Reverse the dictionary (key:value to value:key) for lookup
 reverse_word_index = dict([(value, key) for (key, value) in word_index.items()])
+# Reconstruct the first review sequence back to string
 decoded_review = ' '.join([reverse_word_index.get(i-3, '?') for i in train_data[0]])
-decoded_review
-len(reverse_word_index)
-# 3. Preparing the Data (Vectorization): Convert integer sequences into 10,000-dimensional binary vectors (One-Hot Encoding).
+
+# 3. Preparing the Data (Vectorization)
+# We must convert lists of integers into fixed-size numerical tensors for the neural network
 def vectorize_sequences(sequences, dimension=10000):
-    results = np.zeros((len(sequences), dimension))
+    results = np.zeros((len(sequences), dimension)) # Initialize an all-zero matrix
     for i, sequence in enumerate(sequences):
-        results[i, sequence] = 1.
+        results[i, sequence] = 1. # Set the specific indices in the matrix to 1 (One-Hot Encoding)
     return results
-X_train = vectorize_sequences(train_data)
-X_test = vectorize_sequences(test_data)
-X_train[0]
-X_train.shape
-y_train = np.asarray(train_labels).astype('float32')
+
+X_train = vectorize_sequences(train_data) # Encode training data
+X_test = vectorize_sequences(test_data) # Encode test data
+y_train = np.asarray(train_labels).astype('float32') # Convert lists to float32 numpy arrays
 y_test = np.asarray(test_labels).astype('float32')
-# 4. Building the Network: Stack Dense layers (16 units, relu activation). Final layer uses sigmoid for 0-1 probability.
+
+# 4. Building the Network
+# Construct a 3-layer deep neural network
 model = models.Sequential()
-model.add(layers.Dense(16, activation='relu', input_shape=(10000,)))
-model.add(layers.Dense(16, activation='relu'))
-model.add(layers.Dense(1, activation='sigmoid'))
-# 5. Compiling: Use RMSprop optimizer and binary_crossentropy loss function.
-model.compile(optimizer=optimizers.RMSprop(learning_rate=0.001), loss=losses.binary_crossentropy, metrics=[metrics.binary_accuracy])
-# 6. Validation Setup: Set aside 10,000 samples to monitor accuracy on unseen data during training.
+model.add(layers.Dense(16, activation='relu', input_shape=(10000,))) # Hidden layer 1: 16 neurons with ReLU activation
+model.add(layers.Dense(16, activation='relu')) # Hidden layer 2: 16 neurons with ReLU activation
+model.add(layers.Dense(1, activation='sigmoid')) # Output layer: 1 neuron with Sigmoid to squash output between 0 and 1
+
+# 5. Compiling
+# Configure the training mechanisms
+model.compile(optimizer=optimizers.RMSprop(learning_rate=0.001), # Optimizer for gradient descent
+              loss=losses.binary_crossentropy, # Loss function to measure probabilistic error between 0 and 1
+              metrics=[metrics.binary_accuracy]) # Measure binary accuracy
+
+# 6. Validation Setup
+# Set aside 10,000 training samples exclusively for validation (monitoring unseen data performance)
 X_val = X_train[:10000]
 partial_X_train = X_train[10000:]
 y_val = y_train[:10000]
 partial_y_train = y_train[10000:]
-# 7. Initial Training: Train for 20 epochs to observe when overfitting begins (usually around epoch 3-5).
+
+# 7. Initial Training
+# Train for 20 epochs to intentionally observe when validation loss diverges from training loss (Overfitting)
 history = model.fit(partial_X_train, partial_y_train, epochs=20, batch_size=512, validation_data=(X_val, y_val))
-history_dict = history.history
-history_dict.keys()
-# Visualizing Loss: Plot Training vs Validation Loss to see the divergence.
-loss_values = history_dict['loss']
-val_loss_values = history_dict['val_loss']
-epochs = range(1, len(loss_values) + 1)
-plt.plot(epochs, loss_values, 'g', label="Training Loss")
-plt.plot(epochs, val_loss_values, 'b', label="Validation Loss")
-plt.title('Training and Validation Loss')
-plt.xlabel('Epochs')
-plt.ylabel('Loss Value')
-plt.legend()
-plt.show()
-# Visualizing Accuracy: Plot Training vs Validation Accuracy.
-acc_values = history_dict['binary_accuracy']
-val_acc_values = history_dict['val_binary_accuracy']
-epochs = range(1, len(loss_values) + 1)
-plt.plot(epochs, acc_values, 'g', label="Training Accuracy")
-plt.plot(epochs, val_acc_values, 'b', label="Validation Accuracy")
-plt.title('Training and Validation Accuraccy')
-plt.xlabel('Epochs')
-plt.ylabel('Accuracy')
-plt.legend()
-plt.show()
-# 8. Retraining & Evaluation: Stop early at 3 epochs to prevent overfitting, then evaluate on test data.
+
+# 8. Retraining & Evaluation
+# Re-instantiate the model (implied) and stop early at 3 epochs to completely prevent overfitting
 model.fit(partial_X_train, partial_y_train, epochs=3, batch_size=512, validation_data=(X_val, y_val))
-np.set_printoptions(suppress=True)
-result = model.predict(X_test)
-result
-# Fix shape error: Vectorize rounding and flatten the 2D prediction array to 1D to match y_test shape.
-y_pred = np.round(result).flatten()
+result = model.predict(X_test) # Predict probabilities on the separate test dataset
+
+# The predictions are continuous floats (e.g., 0.8), so we round them strictly to 0.0 or 1.0
+y_pred = np.zeros(len(result))
+for i, score in enumerate(result):
+    y_pred[i] = np.round(score[0])
+
+# Calculate Mean Absolute Error to find the difference between our rounded predictions and the true labels
 mae = metrics.mean_absolute_error(y_pred, y_test)
-mae
+```

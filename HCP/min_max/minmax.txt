@@ -62,3 +62,75 @@ Detailed Code Explanation:
 - Block 5 (Parallel Summation): Initializes a `long long` variable `sum` to 0 to prevent potential integer overflow on large datasets[cite: 7]. Applies the `+` reduction operator to safely aggregate the running total[cite: 7].
 - Block 6 (Average Logic): Calculates the average strictly sequentially. It casts the parallel-computed `sum` to a `double` and divides it by `N` to preserve decimal precision[cite: 7].
 - Block 7 (Output): Neatly prints out all four computed statistics to the terminal and returns `0` to end the program[cite: 7].
+
+Source Code:
+```cpp
+/*
+ * Practical 3: Min, Max, Sum and Average using Parallel Reduction (OpenMP)
+ */
+
+#include <iostream>
+#include <vector>
+#include <climits> // Required for INT_MAX and INT_MIN constants
+#include <omp.h>   // Required for OpenMP parallel processing
+using namespace std;
+
+int main() {
+    int N = 10; // Total number of elements
+    vector<int> arr = {5, 3, 8, 1, 9, 2, 7, 4, 6, 10}; // The unsorted integer array
+
+    cout << "Array: ";
+    for (int x : arr) cout << x << " "; // Print the initial array
+    cout << "\n";
+
+    // ─────────────────────────────────────────
+    // MIN using parallel reduction
+    // ─────────────────────────────────────────
+    int minVal = INT_MAX; // Initialize to maximum possible integer so any real value overwrites it
+    // The reduction clause creates a private minVal for each thread, finds local mins, and securely merges them
+    #pragma omp parallel for reduction(min : minVal)
+    for (int i = 0; i < N; i++) // Iterate through the array
+        if (arr[i] < minVal) // Update minVal if current element is smaller
+            minVal = arr[i];
+
+    // ─────────────────────────────────────────
+    // MAX using parallel reduction
+    // ─────────────────────────────────────────
+    int maxVal = INT_MIN; // Initialize to minimum possible integer so any real value overwrites it
+    // Safely divides work across threads and tracks the maximum value discovered
+    #pragma omp parallel for reduction(max : maxVal)
+    for (int i = 0; i < N; i++)
+        if (arr[i] > maxVal) // Update maxVal if current element is larger
+            maxVal = arr[i];
+
+    // ─────────────────────────────────────────
+    // SUM using parallel reduction
+    // ─────────────────────────────────────────
+    long long sum = 0; // Initialize to 0, using long long to avoid integer overflow
+    // The + reduction securely adds each thread's local sum chunk to the global sum
+    #pragma omp parallel for reduction(+ : sum)
+    for (int i = 0; i < N; i++)
+        sum += arr[i]; // Add current element to total sum
+
+    // ─────────────────────────────────────────
+    // AVERAGE
+    // ─────────────────────────────────────────
+    // Calculate the average sequentially by dividing the total sum by N, casting to double for precision
+    double avg = (double)sum / N;
+
+    // ─────────────────────────────────────────
+    // Results
+    // ─────────────────────────────────────────
+    cout << "Minimum Value : " << minVal << "\n";
+    cout << "Maximum Value : " << maxVal << "\n";
+    cout << "Sum           : " << sum    << "\n";
+    cout << "Average       : " << avg    << "\n";
+
+    return 0; // Terminate program
+}
+
+/*
+ * Compile: g++ -fopenmp P3_Parallel_Reduction.cpp -o reduction
+ * Run:     ./reduction
+ */
+```
